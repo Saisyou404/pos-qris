@@ -1,59 +1,128 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# POS QRIS
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi Point of Sale (kasir) berbasis web dengan pembayaran **tunai** dan **QRIS** (Midtrans).
+Dibangun dengan Laravel 12 dan MySQL, dengan dua peran pengguna: **admin** dan **kasir**.
 
-## About Laravel
+<!--
+Tambahkan screenshot di sini setelah file gambarnya ada di folder docs/screenshots, contoh:
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+![Halaman transaksi kasir](docs/screenshots/transaksi.png)
+![Dashboard admin](docs/screenshots/dashboard-admin.png)
+-->
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Fitur
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+**Admin**
+- Dashboard ringkasan
+- Kelola produk (soft delete, jadi data produk di transaksi lama tetap tampil) dan kategori
+- Laporan transaksi beserta rincian itemnya
+- Melihat laporan harian yang dikirim kasir
 
-## Learning Laravel
+**Kasir**
+- Transaksi penjualan dengan pembayaran tunai (uang diterima dan kembalian dihitung otomatis) atau QRIS
+- Status pembayaran QRIS diperbarui otomatis lewat webhook Midtrans, dengan polling dari halaman kasir sebagai jalur cadangan
+- Cetak struk dan riwayat transaksi
+- Input dan riwayat laporan harian
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+**Umum**
+- Login berbasis sesi dengan pembatasan akses per peran (middleware)
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Keputusan Teknis
 
-## Laravel Sponsors
+- **Webhook yang diverifikasi.** Callback Midtrans divalidasi dengan signature SHA-512 sebelum diproses, jadi notifikasi palsu ditolak.
+- **Aman terhadap callback ganda.** Pemrosesan status berjalan di dalam database transaction dengan `lockForUpdate`.
+- **Jalur cadangan.** Halaman kasir mengecek status pembayaran secara berkala, jadi transaksi tetap selesai walau webhook telat masuk.
+- **Rahasia di `.env`.** Kunci Midtrans dibaca lewat konfigurasi dan tidak ada di kode maupun riwayat commit.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Tech Stack
 
-### Premium Partners
+- PHP 8.2+ dan Laravel 12
+- MySQL
+- Blade, Vite
+- Midtrans (`midtrans/midtrans-php`) untuk pembayaran QRIS
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Struktur Database
 
-## Contributing
+Tabel utama: `pengguna`, `kategori`, `produk`, `transaksi`, `detail_transaksi`,
+`pembayaran_qris`, `cetak_struk`, dan `laporan_kasir`.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+<!-- Tambahkan gambar ERD di sini kalau sudah dibuat: ![ERD](docs/erd.png) -->
 
-## Code of Conduct
+## Instalasi
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Prasyarat: PHP 8.2+, Composer, Node.js, dan MySQL (mis. lewat Laragon).
 
-## Security Vulnerabilities
+1. Clone repo dan masuk ke foldernya:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+   ```bash
+   git clone https://github.com/Saisyou404/pos-qris.git
+   cd pos-qris
+   ```
 
-## License
+2. Pasang dependensi:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+   ```bash
+   composer install
+   npm install
+   npm run build
+   ```
+
+3. Salin file konfigurasi dan buat kunci aplikasi:
+
+   ```bash
+   copy .env.example .env      # Windows (di macOS/Linux: cp .env.example .env)
+   php artisan key:generate
+   ```
+
+4. Buat database kosong bernama `pos_qris` di MySQL, lalu cek `DB_USERNAME` dan `DB_PASSWORD` di `.env`.
+
+5. Isi kunci Midtrans **Sandbox** di `.env` (ambil dari dashboard Midtrans):
+
+   ```env
+   MIDTRANS_SERVER_KEY=
+   MIDTRANS_CLIENT_KEY=
+   MIDTRANS_IS_PRODUCTION=false
+   ```
+
+6. Jalankan migrasi dan seeder akun:
+
+   ```bash
+   php artisan migrate --seed
+   ```
+
+7. (Opsional) Isi contoh kategori dan produk:
+
+   ```bash
+   php artisan db:seed --class=KategoriSeeder
+   php artisan db:seed --class=ProdukSeeder
+   ```
+
+8. Jalankan aplikasi:
+
+   ```bash
+   php artisan serve
+   ```
+
+   Atau buka lewat virtual host Laragon, misalnya `http://pos-qris.test`.
+
+> Alternatif langkah 6 dan 7: impor `database/pos_qris.sql` langsung ke database `pos_qris`.
+
+## Akun Demo
+
+| Peran | Email            | Password   |
+|-------|------------------|------------|
+| Admin | `admin@pos.test` | `admin123` |
+| Kasir | `kasir@pos.test` | `kasir123` |
+
+Akun ini hanya untuk demo lokal. Ganti passwordnya bila aplikasi dipasang di server sungguhan.
+
+## Mencoba Pembayaran QRIS
+
+- Gunakan mode **Sandbox** Midtrans dan simulator pembayarannya.
+- Untuk menerima webhook di komputer lokal, buka akses publik ke `http://localhost` (mis. dengan ngrok), lalu isi
+  **Payment Notification URL** di dashboard Midtrans dengan `https://<alamat-publik>/midtrans/callback`.
+- Tanpa webhook pun, status pembayaran tetap terbarui lewat polling dari halaman kasir.
+
+## Catatan Pengembangan
+
+Pengembangan dilakukan di branch `dev`, sedangkan `main` berisi versi yang sudah stabil.
